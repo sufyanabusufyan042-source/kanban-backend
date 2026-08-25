@@ -6,16 +6,28 @@ function registerBoardEvents(io, socket, services) {
   socket.data.boardId = null;
   socket.data.user = null;
 
-  socket.on("board:join", (payload = {}) => {
+  socket.on("board:join", async (payload = {}) => {
     const { boardId, userId, userName } = payload;
     if (!boardId) return;
+
+    let state;
+    try {
+      state = await services.getBoardState(boardId);
+    } catch (err) {
+      socket.emit("operation:rejected", {
+        operationId: null,
+        reason: err.message,
+        message: "Could not load that board",
+        latestCard: null,
+      });
+      return;
+    }
 
     socket.join(roomName(boardId));
     socket.data.boardId = boardId;
     socket.data.user = { userId, userName };
 
     const onlineUsers = presence.join(boardId, socket.id, { userId, userName });
-    const state = services.getBoardState(boardId);
 
     socket.emit("board:state", { ...state, onlineUsers });
     socket.to(roomName(boardId)).emit("presence:update", { boardId, onlineUsers });
@@ -27,12 +39,21 @@ function registerBoardEvents(io, socket, services) {
     leaveBoard(io, socket, boardId);
   });
 
-  socket.on("board:resync", (payload = {}) => {
+  socket.on("board:resync", async (payload = {}) => {
     const boardId = payload.boardId || socket.data.boardId;
     if (!boardId) return;
-    const state = services.getBoardState(boardId);
-    const onlineUsers = presence.listOnline(boardId);
-    socket.emit("board:state", { ...state, onlineUsers });
+    try {
+      const state = await services.getBoardState(boardId);
+      const onlineUsers = presence.listOnline(boardId);
+      socket.emit("board:state", { ...state, onlineUsers });
+    } catch (err) {
+      socket.emit("operation:rejected", {
+        operationId: null,
+        reason: err.message,
+        message: "Could not resync that board",
+        latestCard: null,
+      });
+    }
   });
 
   socket.on("card:editing:start", (payload = {}) => {

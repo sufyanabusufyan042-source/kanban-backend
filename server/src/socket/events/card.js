@@ -3,7 +3,7 @@ function roomName(boardId) {
 }
 
 function registerCardEvents(io, socket, services) {
-  socket.on("card:create", (payload = {}) => {
+  socket.on("card:create", async (payload = {}) => {
     const { operationId, boardId, columnId, title, description } = payload;
     if (!boardId || !columnId) {
       socket.emit("operation:rejected", {
@@ -14,19 +14,28 @@ function registerCardEvents(io, socket, services) {
       });
       return;
     }
-    const card = services.createCard(boardId, { columnId, title, description });
-    io.to(roomName(boardId)).emit("card:created", { operationId, card });
+    try {
+      const card = await services.createCard(boardId, { columnId, title, description });
+      io.to(roomName(boardId)).emit("card:created", { operationId, card });
+    } catch (err) {
+      socket.emit("operation:rejected", {
+        operationId,
+        reason: "VALIDATION_ERROR",
+        message: err.message,
+        latestCard: null,
+      });
+    }
   });
 
-  socket.on("card:update", (payload = {}) => {
+  socket.on("card:update", async (payload = {}) => {
     const { operationId, boardId, cardId, version, changes } = payload;
-    const result = services.updateCard(boardId, cardId, version, changes || {});
+    const result = await services.updateCard(boardId, cardId, version, changes || {});
     handleWriteResult(io, socket, roomName(boardId), "card:updated", operationId, result);
   });
 
-  socket.on("card:delete", (payload = {}) => {
+  socket.on("card:delete", async (payload = {}) => {
     const { operationId, boardId, cardId, version } = payload;
-    const result = services.deleteCard(boardId, cardId, version);
+    const result = await services.deleteCard(boardId, cardId, version);
     if (result.error) {
       socket.emit("operation:rejected", {
         operationId,
@@ -39,9 +48,9 @@ function registerCardEvents(io, socket, services) {
     io.to(roomName(boardId)).emit("card:deleted", { operationId, cardId });
   });
 
-  socket.on("card:move", (payload = {}) => {
+  socket.on("card:move", async (payload = {}) => {
     const { operationId, boardId, cardId, version, fromColumn, toColumn, position } = payload;
-    const result = services.moveCard(boardId, cardId, version, { fromColumn, toColumn, position });
+    const result = await services.moveCard(boardId, cardId, version, { fromColumn, toColumn, position });
     handleWriteResult(io, socket, roomName(boardId), "card:moved", operationId, result);
   });
 }

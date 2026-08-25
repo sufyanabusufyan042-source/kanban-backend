@@ -1,0 +1,20 @@
+{
+  "name": "member1-database-api",
+  "version": "1.0.0",
+  "description": "Member 1 - Kanban database + REST API (Node.js + Express + MongoDB + Mongoose, JavaScript)",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "nodemon src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mongoose": "^8.5.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}
